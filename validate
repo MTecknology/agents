@@ -1,0 +1,76 @@
+#!/bin/sh
+##
+# Validates that expected files exist in valid states.
+##
+
+
+# Main test logic
+main() {
+	for rule in AGENTS.md $(grep -oE 'rules/.*\.md' rules/INDEX.md); do
+		log "$DEBUG" "Reviewing $rule"
+
+		[ -f "$rule" ] || die "Could not find $rule"
+		[ "$(wcl "$rule")" -le 200 ] || die "$rule is over 200 lines"
+		[ "$(duk "$rule")" -le 32 ] || die "$rule is over 32kb"
+	done
+
+	log "$INFO" 'All tests passed.'
+}
+
+
+# Write line count to stdout
+wcl() {
+	wc -l "$1" | awk '{print $1}'
+}
+
+
+# Write size (in kb) to stdout
+duk() {
+	du -k "$1" | awk '{print $1}'
+}
+
+
+##
+# Following functions were copied from Script Helpers:
+#  -> https://script-helpers.readthedocs.io/en/latest/helpers/shell.html
+# Copyright: 2020 Michael Lustfield <MTecknology>
+# License: GPL-3+
+##
+
+# Log Levels
+DEBUG=0; INFO=1; WARN=2; ERROR=3
+
+
+# Print a formatted (critical) message and exit with status
+# Usage: die [exit_status] message
+die() {
+	# If first argument was an integer, use as exit_status
+	case "$1" in
+		(*[!0123456789]*) _exit_status=1;;
+		(*) _exit_status="$1"; shift;;
+	esac
+
+	printf '*** CRITICAL: %s ***\n' "$1"
+	exit "$_exit_status"
+}
+
+
+# Print a formatted message if env[LOG_LEVEL] >= level
+# Usage: log level message
+log() {
+	if [ "${LOG_LEVEL:-1}" -le "$1" ]; then
+		case "$1" in
+			(0) _lvl='DEBUG';;
+			(1) _lvl='INFO';;
+			(2) _lvl='WARN';;
+			(3) _lvl='ERROR';;
+			(*) _lvl='UNKNOWN';;
+		esac
+
+		printf '*** %s: %s ***\n' "$_lvl" "$2"
+	fi
+}
+
+
+# Run tests
+main "$@"
